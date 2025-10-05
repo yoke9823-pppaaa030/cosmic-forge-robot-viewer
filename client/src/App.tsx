@@ -9,6 +9,13 @@ import "@fontsource/inter";
 function App() {
   const [selectedModel, setSelectedModel] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [autoRotate, setAutoRotate] = useState(false);
+  const [ambientIntensity, setAmbientIntensity] = useState(0.4);
+  const [directionalIntensity, setDirectionalIntensity] = useState(1.5);
+  const [wireframe, setWireframe] = useState(false);
+  const [modelColor, setModelColor] = useState<string>("#808080");
+  const [metalness, setMetalness] = useState(0.5);
+  const [roughness, setRoughness] = useState(0.5);
   const { toast } = useToast();
   const viewerRef = useRef<any>(null);
 
@@ -34,11 +41,13 @@ function App() {
   };
 
   const handleResetCamera = () => {
-    // This would be implemented to reset the camera in the viewer
-    toast({
-      title: "Camera Reset",
-      description: "View has been reset to default position",
-    });
+    if ((window as any).__resetCamera) {
+      (window as any).__resetCamera();
+      toast({
+        title: "Camera Reset",
+        description: "View has been reset to default position",
+      });
+    }
   };
 
   return (
@@ -78,6 +87,20 @@ function App() {
               selectedModel={selectedModel}
               onModelSelect={handleModelSelect}
               onResetCamera={handleResetCamera}
+              autoRotate={autoRotate}
+              onAutoRotateChange={setAutoRotate}
+              ambientIntensity={ambientIntensity}
+              onAmbientIntensityChange={setAmbientIntensity}
+              directionalIntensity={directionalIntensity}
+              onDirectionalIntensityChange={setDirectionalIntensity}
+              wireframe={wireframe}
+              onWireframeChange={setWireframe}
+              modelColor={modelColor}
+              onModelColorChange={setModelColor}
+              metalness={metalness}
+              onMetalnessChange={setMetalness}
+              roughness={roughness}
+              onRoughnessChange={setRoughness}
             />
           </div>
 
@@ -89,6 +112,14 @@ function App() {
                   ref={viewerRef}
                   modelPath={selectedModel}
                   onError={handleError}
+                  autoRotate={autoRotate}
+                  ambientIntensity={ambientIntensity}
+                  directionalIntensity={directionalIntensity}
+                  onResetCamera={handleResetCamera}
+                  wireframe={wireframe}
+                  modelColor={modelColor}
+                  metalness={metalness}
+                  roughness={roughness}
                 />
               ) : (
                 <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-b from-slate-100 to-slate-200 rounded-lg">

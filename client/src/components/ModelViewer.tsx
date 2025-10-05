@@ -1,5 +1,5 @@
 import { Canvas } from "@react-three/fiber";
-import { Suspense, useRef, useEffect } from "react";
+import { Suspense, useRef, useEffect, forwardRef, useImperativeHandle } from "react";
 import { OrbitControls, Environment, Grid, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { LoadingSpinner } from "./LoadingSpinner";
@@ -7,10 +7,32 @@ import { LoadingSpinner } from "./LoadingSpinner";
 interface ModelViewerProps {
   modelPath: string | null;
   onError: (error: string) => void;
+  autoRotate?: boolean;
+  ambientIntensity?: number;
+  directionalIntensity?: number;
+  onResetCamera?: () => void;
+  wireframe?: boolean;
+  modelColor?: string;
+  metalness?: number;
+  roughness?: number;
 }
 
 // Component to load and display the 3D model
-function Model({ path, onError }: { path: string; onError: (error: string) => void }) {
+function Model({ 
+  path, 
+  onError, 
+  wireframe = false, 
+  modelColor, 
+  metalness = 0.5, 
+  roughness = 0.5 
+}: { 
+  path: string; 
+  onError: (error: string) => void;
+  wireframe?: boolean;
+  modelColor?: string;
+  metalness?: number;
+  roughness?: number;
+}) {
   const meshRef = useRef<THREE.Group>(null);
   
   try {
@@ -35,6 +57,34 @@ function Model({ path, onError }: { path: string; onError: (error: string) => vo
       }
     }, [scene, path]);
 
+    // Apply material properties
+    useEffect(() => {
+      if (scene) {
+        scene.traverse((child) => {
+          if ((child as THREE.Mesh).isMesh) {
+            const mesh = child as THREE.Mesh;
+            if (mesh.material) {
+              const material = mesh.material as THREE.MeshStandardMaterial;
+              
+              // Apply wireframe
+              material.wireframe = wireframe;
+              
+              // Apply color if specified
+              if (modelColor) {
+                material.color = new THREE.Color(modelColor);
+              }
+              
+              // Apply metalness and roughness
+              material.metalness = metalness;
+              material.roughness = roughness;
+              
+              material.needsUpdate = true;
+            }
+          }
+        });
+      }
+    }, [scene, wireframe, modelColor, metalness, roughness]);
+
     return (
       <group ref={meshRef}>
         <primitive object={scene} />
@@ -47,7 +97,18 @@ function Model({ path, onError }: { path: string; onError: (error: string) => vo
   }
 }
 
-export function ModelViewer({ modelPath, onError }: ModelViewerProps) {
+export const ModelViewer = forwardRef(function ModelViewerComponent({ 
+  modelPath, 
+  onError, 
+  autoRotate = false,
+  ambientIntensity = 0.4,
+  directionalIntensity = 1.5,
+  onResetCamera,
+  wireframe = false,
+  modelColor,
+  metalness = 0.5,
+  roughness = 0.5
+}: ModelViewerProps, ref: any) {
   const controlsRef = useRef<any>(null);
 
   useEffect(() => {
@@ -56,6 +117,22 @@ export function ModelViewer({ modelPath, onError }: ModelViewerProps) {
       controlsRef.current.reset();
     }
   }, [modelPath]);
+
+  // Expose reset function to parent
+  useImperativeHandle(ref, () => ({
+    resetCamera: () => {
+      if (controlsRef.current) {
+        controlsRef.current.reset();
+      }
+    }
+  }));
+
+  // Also expose via window for backward compatibility
+  useEffect(() => {
+    if (onResetCamera && controlsRef.current) {
+      (window as any).__resetCamera = () => controlsRef.current?.reset();
+    }
+  }, [onResetCamera]);
 
   return (
     <div className="w-full h-full bg-gradient-to-b from-slate-100 to-slate-200 rounded-lg overflow-hidden">
@@ -73,17 +150,17 @@ export function ModelViewer({ modelPath, onError }: ModelViewerProps) {
         }}
       >
         {/* Lighting setup */}
-        <ambientLight intensity={0.4} />
+        <ambientLight intensity={ambientIntensity} />
         <directionalLight
           position={[10, 10, 5]}
-          intensity={1.5}
+          intensity={directionalIntensity}
           castShadow
           shadow-mapSize-width={2048}
           shadow-mapSize-height={2048}
         />
         <directionalLight
           position={[-10, 5, -5]}
-          intensity={0.5}
+          intensity={directionalIntensity * 0.33}
         />
         
         {/* Environment for reflections */}
@@ -107,7 +184,14 @@ export function ModelViewer({ modelPath, onError }: ModelViewerProps) {
         {/* Model */}
         {modelPath && (
           <Suspense fallback={null}>
-            <Model path={modelPath} onError={onError} />
+            <Model 
+              path={modelPath} 
+              onError={onError}
+              wireframe={wireframe}
+              modelColor={modelColor}
+              metalness={metalness}
+              roughness={roughness}
+            />
           </Suspense>
         )}
 
@@ -121,8 +205,8 @@ export function ModelViewer({ modelPath, onError }: ModelViewerProps) {
           maxDistance={20}
           minPolarAngle={0}
           maxPolarAngle={Math.PI}
-          autoRotate={false}
-          autoRotateSpeed={0.5}
+          autoRotate={autoRotate}
+          autoRotateSpeed={2.0}
         />
       </Canvas>
       
@@ -136,7 +220,9 @@ export function ModelViewer({ modelPath, onError }: ModelViewerProps) {
       )}
     </div>
   );
-}
+});
+
+ModelViewer.displayName = "ModelViewer";
 
 // Preload common model files
 useGLTF.preload("/models/IB_Body.glb");
